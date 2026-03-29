@@ -1,0 +1,131 @@
+{
+  "theme": "light",
+  "archetype": "4 - Swiss & High-Contrast",
+  "design_philosophy": "Objective, rigid, and functional. High-end editorial fashion meets technical creator tools. The UI acts as a stark, invisible gallery; the creator's clothing designs are the only source of color and focus. We embrace brutalist minimalism with sharp contrasts.",
+  "colors": {
+    "background": "#FFFFFF",
+    "foreground": "#0A0A0A",
+    "card": "#FFFFFF",
+    "card_foreground": "#0A0A0A",
+    "popover": "#FFFFFF",
+    "popover_foreground": "#0A0A0A",
+    "primary": "#0A0A0A",
+    "primary_foreground": "#FFFFFF",
+    "secondary": "#F4F4F5",
+    "secondary_foreground": "#18181B",
+    "muted": "#F4F4F5",
+    "muted_foreground": "#71717A",
+    "accent": "#F4F4F5",
+    "accent_foreground": "#18181B",
+    "destructive": "#FF3B30",
+    "destructive_foreground": "#FFFFFF",
+    "border": "#E4E4E7",
+    "input": "#E4E4E7",
+    "ring": "#0A0A0A",
+    "canvas_background": "#FAFAFA"
+  },
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "Satoshi",
+    "font_imports": [
+      "@import url('https://fonts.cdnfonts.com/css/cabinet-grotesk');",
+      "@import url('https://fonts.cdnfonts.com/css/satoshi');"
+    ],
+    "scale": {
+      "h1": "text-5xl lg:text-7xl tracking-tighter font-black uppercase leading-none",
+      "h2": "text-3xl lg:text-5xl tracking-tight font-bold",
+      "h3": "text-xl lg:text-2xl tracking-tight font-medium",
+      "h4": "text-lg tracking-tight font-medium",
+      "body": "text-base leading-relaxed text-foreground/80",
+      "small_label": "text-xs tracking-[0.2em] uppercase font-bold text-muted-foreground",
+      "price": "text-xl font-medium tracking-tight"
+    }
+  },
+  "layout_and_spacing": {
+    "spacing_philosophy": "Generous spacing. Use macro-whitespace to separate sections and create an editorial magazine feel.",
+    "container_padding": "px-6 md:px-12 lg:px-24",
+    "section_gap": "py-24 md:py-32",
+    "bento_grid_marketing": "grid grid-cols-1 md:grid-cols-12 gap-8",
+    "dashboard_grid": "grid grid-cols-1 md:grid-cols-4 gap-6",
+    "border_radius": {
+      "global": "0px",
+      "tailwind_override": "rounded-none"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "rounded-none bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-6 uppercase tracking-[0.1em] text-sm font-bold transition-all",
+      "secondary": "rounded-none bg-transparent border border-border text-foreground hover:bg-secondary px-8 py-6 uppercase tracking-[0.1em] text-sm font-bold transition-all",
+      "ghost": "rounded-none hover:bg-secondary uppercase tracking-[0.1em] text-xs font-bold"
+    },
+    "cards": {
+      "marketplace_product": "bg-transparent border-none p-0 group cursor-pointer. Use aspect-[3/4] for images. Text below image, left aligned.",
+      "dashboard_widget": "bg-background border border-border p-6 rounded-none",
+      "wallet_card": "bg-primary text-primary-foreground border-none p-8 relative overflow-hidden"
+    },
+    "inputs": {
+      "default": "rounded-none border-b border-border bg-transparent px-0 py-4 focus-visible:ring-0 focus-visible:border-primary transition-colors",
+      "labels": "text-xs uppercase tracking-widest text-muted-foreground mb-2 block"
+    },
+    "header": "sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/40 py-4",
+    "canvas_studio": "border border-border bg-[#FAFAFA] relative overflow-hidden shadow-inner",
+    "badges": "rounded-full border border-border px-3 py-1 text-xs uppercase tracking-wider"
+  },
+  "motion_and_interaction": {
+    "hover_image": "transition-transform duration-700 ease-out group-hover:scale-105",
+    "hover_button": "transition-all duration-300 hover:-translate-y-1 hover:shadow-xl",
+    "page_transition": "animate-in fade-in slide-in-from-bottom-4 duration-500 ease-out"
+  },
+  "icons": {
+    "library": "lucide-react",
+    "style": "Stroke width 1.5, sharp lines, consistent sizing (w-5 h-5 for inline, w-8 h-8 for empty states)"
+  },
+  "media": {
+    "hero_studio": {
+      "url": "https://images.pexels.com/photos/6665063/pexels-photo-6665063.jpeg",
+      "description": "Minimalist clothing rack in an organized fashion studio. Use for landing page hero or manufacturer dashboard."
+    },
+    "product_mockups": [
+      {
+        "url": "https://images.unsplash.com/photo-1620799139507-2a76f79a2f4d",
+        "description": "Blank white crew neck t-shirt. Use inside the Fabric.js canvas as the base background image for designing."
+      },
+      {
+        "url": "https://images.pexels.com/photos/8532616/pexels-photo-8532616.jpeg",
+        "description": "Black t-shirt on a hanger with dramatic shadows. Use for dark apparel design preview."
+      }
+    ],
+    "marketplace_lifestyle": [
+      {
+        "url": "https://images.unsplash.com/photo-1761555687814-15a0cea591ff",
+        "description": "Woman wearing a white t-shirt with sweater tied around neck. Use for marketplace category or published user design."
+      },
+      {
+        "url": "https://images.pexels.com/photos/20781290/pexels-photo-20781290.jpeg",
+        "description": "Chic woman in sunglasses standing on city street. Use for fashion marketplace thumbnail."
+      },
+      {
+        "url": "https://images.pexels.com/photos/23023741/pexels-photo-23023741.jpeg",
+        "description": "Stylish woman walking across city street. Use for trending designs section."
+      }
+    ],
+    "abstract_textures": [
+      {
+        "url": "https://images.pexels.com/photos/7130505/pexels-photo-7130505.jpeg",
+        "description": "Elegant gradient background transitioning from soft blue to white. Use as subtle background for Wallet balance card."
+      }
+    ]
+  },
+  "accessibility": {
+    "contrast": "Ensure all text meets APCA standards. Black on White and White on Black used strictly.",
+    "testing_attributes": "Add data-testid to all interactive elements (e.g., data-testid='publish-design-button', data-testid='canvas-container')."
+  },
+  "instructions_to_main_agent": [
+    "Override default shadcn/ui border-radius to 0px across all components.",
+    "Use Cabinet Grotesk for all headings. Keep them uppercase and tightly tracked.",
+    "For the Fabric.js studio, build a minimal toolbar. The canvas area should use the blank t-shirt image as a background layer, with an interactive overlay for user text/images.",
+    "Marketplace cards should not look like 'cards' (no borders, no background). They should be raw images with title and price directly underneath.",
+    "Dashboard tables (Admin, Manufacturer, User) must use 1px subtle borders, left-aligned text, and no alternating row colors.",
+    "Never use generic placeholder images. Map the provided media URLs to the appropriate frontend components."
+  ]
+}
