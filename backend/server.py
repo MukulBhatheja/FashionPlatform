@@ -253,14 +253,17 @@ async def refresh_token(request: Request, response: Response):
 
 @api_router.get("/products/my/designs", response_model=List[ProductResponse])
 async def get_my_designs(current_user: dict = Depends(get_current_user)):
-    products = await db.products.find({"designerId": current_user["id"]}).to_list(1000)
+    products = await db.products.find(
+        {"designerId": current_user["id"]},
+        {"designData": 0}
+    ).to_list(1000)
     return [
         ProductResponse(
             id=str(p["_id"]),
             designerId=p["designerId"],
             designerName=p["designerName"],
             category=p["category"],
-            designData=p["designData"],
+            designData={},
             images=p["images"],
             sellingPrice=p["sellingPrice"],
             status=p["status"],
@@ -309,14 +312,14 @@ async def get_products(status: Optional[str] = None):
     if status:
         query["status"] = status
     
-    products = await db.products.find(query).to_list(1000)
+    products = await db.products.find(query, {"designData": 0}).to_list(1000)
     return [
         ProductResponse(
             id=str(p["_id"]),
             designerId=p["designerId"],
             designerName=p["designerName"],
             category=p["category"],
-            designData=p["designData"],
+            designData={},
             images=p["images"],
             sellingPrice=p["sellingPrice"],
             status=p["status"],
@@ -482,9 +485,9 @@ async def create_order(order: OrderCreate, current_user: dict = Depends(get_curr
 @api_router.get("/orders", response_model=List[OrderResponse])
 async def get_orders(current_user: dict = Depends(get_current_user)):
     if current_user["role"] == "admin":
-        orders = await db.orders.find({}).to_list(1000)
+        orders = await db.orders.find({}).sort("createdAt", -1).to_list(1000)
     else:
-        orders = await db.orders.find({"userId": current_user["id"]}).to_list(1000)
+        orders = await db.orders.find({"userId": current_user["id"]}).sort("createdAt", -1).to_list(1000)
     
     return [
         OrderResponse(
@@ -506,7 +509,7 @@ async def get_orders(current_user: dict = Depends(get_current_user)):
 
 @api_router.get("/wallet/balance")
 async def get_wallet_balance(current_user: dict = Depends(get_current_user)):
-    fresh_user = await db.users.find_one({"_id": ObjectId(current_user["id"])})
+    fresh_user = await db.users.find_one({"_id": ObjectId(current_user["id"])}, {"walletBalance": 1})
     return {"walletBalance": fresh_user["walletBalance"]}
 
 @api_router.get("/transactions", response_model=List[TransactionResponse])
@@ -531,7 +534,7 @@ async def get_all_users(current_user: dict = Depends(get_current_user)):
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
     
-    users = await db.users.find({}).to_list(1000)
+    users = await db.users.find({}, {"password_hash": 0}).to_list(1000)
     return [
         {
             "id": str(u["_id"]),
