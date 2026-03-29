@@ -5,6 +5,7 @@ import axios from 'axios';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { toast } from 'sonner';
+import { ShoppingBag, ArrowLeft } from 'lucide-react';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
@@ -39,11 +40,7 @@ export const ProductDetail = () => {
     try {
       await axios.post(
         `${BACKEND_URL}/api/orders`,
-        {
-          productId: id,
-          size,
-          quantity: parseInt(quantity)
-        },
+        { productId: id, size, quantity: parseInt(quantity) },
         { withCredentials: true }
       );
       toast.success('Purchase successful!');
@@ -59,7 +56,7 @@ export const ProductDetail = () => {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <p className="text-lg uppercase tracking-widest">LOADING...</p>
+        <p className="text-sm uppercase tracking-widest text-muted-foreground">LOADING...</p>
       </div>
     );
   }
@@ -67,98 +64,89 @@ export const ProductDetail = () => {
   if (!product) return null;
 
   const totalPrice = product.sellingPrice * quantity;
+  const isOwnDesign = user?.id === product.designerId;
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 bg-background/90 backdrop-blur-xl border-b border-border/40 py-4">
-        <div className="px-6 md:px-12 lg:px-24 flex justify-between items-center">
-          <h1 className="text-2xl lg:text-3xl tracking-tighter font-bold uppercase">
-            PRODUCT DETAIL
-          </h1>
-          <Button
-            onClick={() => navigate('/marketplace')}
-            className="rounded-none bg-transparent border border-border text-foreground hover:bg-secondary px-6 py-3 uppercase tracking-[0.1em] text-sm font-bold transition-all"
-            data-testid="back-to-marketplace-button"
-          >
-            BACK
-          </Button>
-        </div>
-      </header>
-
+    <div className="min-h-screen bg-background animate-in">
       <div className="px-6 md:px-12 lg:px-24 py-12">
+        <button onClick={() => navigate('/marketplace')} className="flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground mb-8 hover:text-foreground transition-colors" data-testid="back-to-marketplace-button">
+          <ArrowLeft className="w-4 h-4" /> BACK TO MARKETPLACE
+        </button>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
-          <div className="aspect-[3/4] bg-secondary">
-            {product.images && product.images[0] && (
-              <img
-                src={product.images[0]}
-                alt={product.category}
-                className="w-full h-full object-cover"
-                data-testid="product-detail-image"
-              />
+          {/* Image */}
+          <div className="aspect-[3/4] bg-secondary overflow-hidden">
+            {product.images && product.images[0] ? (
+              <img src={product.images[0]} alt={product.category} className="w-full h-full object-cover" data-testid="product-detail-image" />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center">
+                <ShoppingBag className="w-16 h-16 text-muted-foreground" />
+              </div>
             )}
           </div>
 
-          <div className="space-y-6">
+          {/* Details */}
+          <div className="space-y-8">
             <div>
-              <h2 className="text-3xl lg:text-5xl tracking-tight font-bold uppercase mb-2">
+              <p className="text-xs tracking-[0.2em] uppercase font-bold text-muted-foreground mb-3">
                 {product.category}
+              </p>
+              <h2 className="text-3xl lg:text-5xl tracking-tight font-bold uppercase mb-3">
+                {product.category} DESIGN
               </h2>
               <p className="text-base text-muted-foreground">Designed by {product.designerName}</p>
             </div>
 
             <div className="py-6 border-t border-b border-border">
-              <p className="text-xl font-medium tracking-tight">₹{product.sellingPrice}</p>
+              <p className="text-3xl font-medium tracking-tight" data-testid="product-price">&#8377;{product.sellingPrice}</p>
             </div>
 
             <div>
-              <label className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">
-                SIZE
-              </label>
-              <select
-                value={size}
-                onChange={(e) => setSize(e.target.value)}
-                className="w-full border-b border-border bg-transparent px-0 py-3 focus:outline-none focus:border-primary transition-colors"
-                data-testid="size-select"
-              >
-                <option value="S">S</option>
-                <option value="M">M</option>
-                <option value="L">L</option>
-                <option value="XL">XL</option>
-                <option value="XXL">XXL</option>
-              </select>
+              <label className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">SIZE</label>
+              <div className="flex gap-3">
+                {['S', 'M', 'L', 'XL', 'XXL'].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSize(s)}
+                    className={`w-12 h-12 border text-sm font-bold uppercase transition-all ${
+                      size === s ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-foreground hover:border-primary'
+                    }`}
+                    data-testid={`size-${s}-button`}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div>
-              <label className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">
-                QUANTITY
-              </label>
+              <label className="text-xs uppercase tracking-widest text-muted-foreground mb-2 block">QUANTITY</label>
               <Input
                 type="number"
                 min="1"
+                max="10"
                 value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="rounded-none border-b border-border bg-transparent px-0 py-4 focus-visible:ring-0 focus-visible:border-primary transition-colors"
+                onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                className="rounded-none border-b border-border bg-transparent px-0 py-4 focus-visible:ring-0 focus-visible:border-primary w-24"
                 data-testid="quantity-input"
               />
             </div>
 
-            <div className="py-6 border-t border-border">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-sm uppercase tracking-wider">TOTAL</span>
-                <span className="text-2xl font-medium tracking-tight" data-testid="total-price">
-                  ₹{totalPrice}
-                </span>
+            <div className="py-6 border-t border-border space-y-2">
+              <div className="flex justify-between items-center">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground">TOTAL</span>
+                <span className="text-2xl font-medium tracking-tight" data-testid="total-price">&#8377;{totalPrice}</span>
               </div>
-              <p className="text-xs text-muted-foreground">Your wallet balance: ₹{user?.walletBalance || 0}</p>
+              <p className="text-xs text-muted-foreground">Your wallet: &#8377;{user?.walletBalance?.toFixed(2) || '0.00'}</p>
             </div>
 
             <Button
               onClick={handlePurchase}
-              disabled={purchasing || totalPrice > (user?.walletBalance || 0)}
-              className="w-full rounded-none bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-6 uppercase tracking-[0.1em] text-sm font-bold transition-all"
+              disabled={purchasing || totalPrice > (user?.walletBalance || 0) || isOwnDesign}
+              className="w-full rounded-none bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-6 uppercase tracking-[0.1em] text-sm font-bold transition-all hover:-translate-y-1 hover:shadow-xl"
               data-testid="purchase-button"
             >
-              {purchasing ? 'PROCESSING...' : totalPrice > (user?.walletBalance || 0) ? 'INSUFFICIENT BALANCE' : 'PURCHASE NOW'}
+              {purchasing ? 'PROCESSING...' : isOwnDesign ? 'CANNOT BUY OWN DESIGN' : totalPrice > (user?.walletBalance || 0) ? 'INSUFFICIENT BALANCE' : 'PURCHASE NOW'}
             </Button>
           </div>
         </div>

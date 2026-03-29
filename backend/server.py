@@ -42,7 +42,7 @@ def create_access_token(user_id: str, email: str) -> str:
     payload = {
         "sub": user_id,
         "email": email,
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+        "exp": datetime.now(timezone.utc) + timedelta(hours=2),
         "type": "access"
     }
     return jwt.encode(payload, get_jwt_secret(), algorithm=JWT_ALGORITHM)
@@ -78,6 +78,21 @@ async def get_current_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+async def add_transaction(user_id: str, tx_type: str, amount: float, reason: str):
+    tx_id = str(ObjectId())
+    tx_doc = {
+        "_id": ObjectId(tx_id),
+        "id": tx_id,
+        "userId": user_id,
+        "type": tx_type,
+        "amount": amount,
+        "reason": reason,
+        "createdAt": datetime.now(timezone.utc).isoformat()
+    }
+    await db.transactions.insert_one(tx_doc)
+
+# --- Pydantic Models ---
 
 class RegisterRequest(BaseModel):
     name: str
@@ -115,6 +130,9 @@ class ProductResponse(BaseModel):
     soldCount: int
     createdAt: str
 
+class StatusUpdateRequest(BaseModel):
+    status: str
+
 class OrderCreate(BaseModel):
     productId: str
     size: str
@@ -142,6 +160,8 @@ class TransactionResponse(BaseModel):
     reason: str
     createdAt: str
 
+# --- Auth Endpoints ---
+
 @api_router.post("/auth/register")
 async def register(req: RegisterRequest, response: Response):
     email_lower = req.email.lower()
@@ -161,35 +181,15 @@ async def register(req: RegisterRequest, response: Response):
     }
     await db.users.insert_one(user_doc)
     
+    await add_transaction(user_id, "credit", 10000.0, "Welcome bonus - initial wallet balance")
+    
     access_token = create_access_token(user_id, email_lower)
     refresh_token = create_refresh_token(user_id)
     
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=900,
-        path="/"
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=604800,
-        path="/"
-    )
+    response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=7200, path="/")
+    response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
     
-    return UserResponse(
-        id=user_id,
-        name=req.name,
-        email=email_lower,
-        role="user",
-        walletBalance=10000.0
-    )
+    return UserResponse(id=user_id, name=req.name, email=email_lower, role="user", walletBalance=10000.0)
 
 @api_router.post("/auth/login")
 async def login(req: LoginRequest, response: Response):
@@ -205,32 +205,10 @@ async def login(req: LoginRequest, response: Response):
     access_token = create_access_token(user_id, email_lower)
     refresh_token = create_refresh_token(user_id)
     
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=900,
-        path="/"
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=604800,
-        path="/"
-    )
+    response.set_cookie(key="access_token", value=access_token, httponly=True, secure=False, samesite="lax", max_age=7200, path="/")
+    response.set_cookie(key="refresh_token", value=refresh_token, httponly=True, secure=False, samesite="lax", max_age=604800, path="/")
     
-    return UserResponse(
-        id=user_id,
-        name=user["name"],
-        email=user["email"],
-        role=user["role"],
-        walletBalance=user["walletBalance"]
-    )
+    return UserResponse(id=user_id, name=user["name"], email=user["email"], role=user["role"], walletBalance=user["walletBalance"])
 
 @api_router.post("/auth/logout")
 async def logout(response: Response, current_user: dict = Depends(get_current_user)):
@@ -240,18 +218,62 @@ async def logout(response: Response, current_user: dict = Depends(get_current_us
 
 @api_router.get("/auth/me")
 async def get_me(current_user: dict = Depends(get_current_user)):
+    fresh_user = await db.users.find_one({"_id": ObjectId(current_user["id"])})
     return UserResponse(
         id=current_user["id"],
-        name=current_user["name"],
-        email=current_user["email"],
-        role=current_user["role"],
-        walletBalance=current_user["walletBalance"]
+        name=fresh_user["name"],
+        email=fresh_user["email"],
+        role=fresh_user["role"],
+        walletBalance=fresh_user["walletBalance"]
     )
+
+@api_router.post("/auth/refresh")
+async def refresh_token(request: Request, response: Response):
+    token = request.cookies.get("refresh_token")
+    if not token:
+        raise HTTPException(status_code=401, detail="No refresh token")
+    try:
+        payload = jwt.decode(token, get_jwt_secret(), algorithms=[JWT_ALGORITHM])
+        if payload.get("type") != "refresh":
+            raise HTTPException(status_code=401, detail="Invalid token type")
+        user = await db.users.find_one({"_id": ObjectId(payload["sub"])})
+        if not user:
+            raise HTTPException(status_code=401, detail="User not found")
+        
+        user_id = str(user["_id"])
+        new_access = create_access_token(user_id, user["email"])
+        response.set_cookie(key="access_token", value=new_access, httponly=True, secure=False, samesite="lax", max_age=7200, path="/")
+        return {"message": "Token refreshed"}
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Refresh token expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+# --- Product Endpoints ---
+
+@api_router.get("/products/my/designs", response_model=List[ProductResponse])
+async def get_my_designs(current_user: dict = Depends(get_current_user)):
+    products = await db.products.find({"designerId": current_user["id"]}).to_list(1000)
+    return [
+        ProductResponse(
+            id=str(p["_id"]),
+            designerId=p["designerId"],
+            designerName=p["designerName"],
+            category=p["category"],
+            designData=p["designData"],
+            images=p["images"],
+            sellingPrice=p["sellingPrice"],
+            status=p["status"],
+            soldCount=p["soldCount"],
+            createdAt=p["createdAt"]
+        )
+        for p in products
+    ]
 
 @api_router.post("/products", response_model=ProductResponse)
 async def create_product(product: ProductCreate, current_user: dict = Depends(get_current_user)):
     if product.sellingPrice < 800:
-        raise HTTPException(status_code=400, detail="Selling price must be at least ₹800")
+        raise HTTPException(status_code=400, detail="Selling price must be at least 800")
     
     product_id = str(ObjectId())
     product_doc = {
@@ -324,13 +346,17 @@ async def get_product(product_id: str):
     )
 
 @api_router.patch("/products/{product_id}/status")
-async def update_product_status(product_id: str, status: str, current_user: dict = Depends(get_current_user)):
+async def update_product_status(product_id: str, body: StatusUpdateRequest, current_user: dict = Depends(get_current_user)):
     if current_user["role"] != "manufacturer":
         raise HTTPException(status_code=403, detail="Only manufacturers can update status")
     
+    valid_statuses = ["In Production", "Completed"]
+    if body.status not in valid_statuses:
+        raise HTTPException(status_code=400, detail=f"Invalid status. Must be one of: {valid_statuses}")
+    
     result = await db.products.update_one(
         {"_id": ObjectId(product_id)},
-        {"$set": {"status": status}}
+        {"$set": {"status": body.status}}
     )
     
     if result.matched_count == 0:
@@ -338,24 +364,7 @@ async def update_product_status(product_id: str, status: str, current_user: dict
     
     return {"message": "Status updated successfully"}
 
-@api_router.get("/products/my/designs", response_model=List[ProductResponse])
-async def get_my_designs(current_user: dict = Depends(get_current_user)):
-    products = await db.products.find({"designerId": current_user["id"]}).to_list(1000)
-    return [
-        ProductResponse(
-            id=str(p["_id"]),
-            designerId=p["designerId"],
-            designerName=p["designerName"],
-            category=p["category"],
-            designData=p["designData"],
-            images=p["images"],
-            sellingPrice=p["sellingPrice"],
-            status=p["status"],
-            soldCount=p["soldCount"],
-            createdAt=p["createdAt"]
-        )
-        for p in products
-    ]
+# --- Order Endpoints ---
 
 @api_router.post("/orders", response_model=OrderResponse)
 async def create_order(order: OrderCreate, current_user: dict = Depends(get_current_user)):
@@ -366,6 +375,10 @@ async def create_order(order: OrderCreate, current_user: dict = Depends(get_curr
     if product["status"] != "Completed":
         raise HTTPException(status_code=400, detail="Product is not available for purchase yet")
     
+    # Prevent designer from buying own design
+    if product["designerId"] == current_user["id"]:
+        raise HTTPException(status_code=400, detail="You cannot buy your own design")
+    
     designer = await db.users.find_one({"_id": ObjectId(product["designerId"])})
     if not designer:
         raise HTTPException(status_code=404, detail="Designer not found")
@@ -375,7 +388,10 @@ async def create_order(order: OrderCreate, current_user: dict = Depends(get_curr
         raise HTTPException(status_code=400, detail="Designer has insufficient funds for manufacturing")
     
     customer_payment = product["sellingPrice"] * order.quantity
-    if current_user["walletBalance"] < customer_payment:
+    
+    # Re-fetch current user for fresh balance
+    fresh_user = await db.users.find_one({"_id": ObjectId(current_user["id"])})
+    if fresh_user["walletBalance"] < customer_payment:
         raise HTTPException(status_code=400, detail="Insufficient wallet balance")
     
     manufacturer = await db.users.find_one({"role": "manufacturer"})
@@ -386,75 +402,80 @@ async def create_order(order: OrderCreate, current_user: dict = Depends(get_curr
     if not admin:
         raise HTTPException(status_code=500, detail="Admin not found")
     
+    # 1. Deduct manufacturing cost from designer -> manufacturer
     await db.users.update_one(
         {"_id": ObjectId(product["designerId"])},
         {"$inc": {"walletBalance": -manufacturing_cost}}
     )
-    
     await db.users.update_one(
         {"_id": manufacturer["_id"]},
         {"$inc": {"walletBalance": manufacturing_cost}}
     )
     
-    platform_fee = customer_payment * 0.20
-    designer_earnings = customer_payment * 0.80
-    
+    # 2. Customer pays selling price
     await db.users.update_one(
         {"_id": ObjectId(current_user["id"])},
         {"$inc": {"walletBalance": -customer_payment}}
     )
     
+    # 3. Split customer payment: 20% admin, 80% designer
+    platform_fee = customer_payment * 0.20
+    designer_earnings = customer_payment * 0.80
+    
     await db.users.update_one(
         {"_id": admin["_id"]},
         {"$inc": {"walletBalance": platform_fee}}
     )
-    
     await db.users.update_one(
         {"_id": ObjectId(product["designerId"])},
         {"$inc": {"walletBalance": designer_earnings}}
     )
     
+    # 4. Update sold count
     await db.products.update_one(
         {"_id": ObjectId(order.productId)},
         {"$inc": {"soldCount": order.quantity}}
     )
     
+    # 5. Create order
     order_id = str(ObjectId())
+    product_name = f"{product['category']} by {product['designerName']}"
     order_doc = {
         "_id": ObjectId(order_id),
+        "id": order_id,
         "userId": current_user["id"],
         "userName": current_user["name"],
         "productId": order.productId,
-        "productName": f"{product['category']} Design",
+        "productName": product_name,
         "size": order.size,
         "quantity": order.quantity,
         "totalPrice": customer_payment,
-        "status": "Completed",
+        "status": "Confirmed",
         "createdAt": datetime.now(timezone.utc).isoformat()
     }
     await db.orders.insert_one(order_doc)
     
-    tx_id = str(ObjectId())
-    tx_doc = {
-        "_id": ObjectId(tx_id),
-        "userId": current_user["id"],
-        "type": "debit",
-        "amount": customer_payment,
-        "reason": f"Purchase: {product['category']} Design x{order.quantity}",
-        "createdAt": datetime.now(timezone.utc).isoformat()
-    }
-    await db.transactions.insert_one(tx_doc)
+    # 6. Transaction logs
+    designer_id = product["designerId"]
+    manufacturer_id = str(manufacturer["_id"])
+    admin_id = str(admin["_id"])
+    
+    await add_transaction(current_user["id"], "debit", customer_payment, f"Purchase: {product_name} x{order.quantity}")
+    await add_transaction(designer_id, "debit", manufacturing_cost, f"Manufacturing cost: {product_name} x{order.quantity}")
+    await add_transaction(manufacturer_id, "credit", manufacturing_cost, f"Manufacturing payment: {product_name} x{order.quantity}")
+    await add_transaction(designer_id, "credit", designer_earnings, f"Sales earnings (80%): {product_name} x{order.quantity}")
+    await add_transaction(admin_id, "credit", platform_fee, f"Platform fee (20%): {product_name} x{order.quantity}")
     
     return OrderResponse(
         id=order_id,
         userId=current_user["id"],
         userName=current_user["name"],
         productId=order.productId,
-        productName=order_doc["productName"],
+        productName=product_name,
         size=order.size,
         quantity=order.quantity,
         totalPrice=customer_payment,
-        status="Completed",
+        status="Confirmed",
         createdAt=order_doc["createdAt"]
     )
 
@@ -481,12 +502,19 @@ async def get_orders(current_user: dict = Depends(get_current_user)):
         for o in orders
     ]
 
+# --- Wallet / Transaction Endpoints ---
+
+@api_router.get("/wallet/balance")
+async def get_wallet_balance(current_user: dict = Depends(get_current_user)):
+    fresh_user = await db.users.find_one({"_id": ObjectId(current_user["id"])})
+    return {"walletBalance": fresh_user["walletBalance"]}
+
 @api_router.get("/transactions", response_model=List[TransactionResponse])
 async def get_transactions(current_user: dict = Depends(get_current_user)):
-    transactions = await db.transactions.find({"userId": current_user["id"]}, {"_id": 0}).to_list(1000)
+    transactions = await db.transactions.find({"userId": current_user["id"]}).sort("createdAt", -1).to_list(100)
     return [
         TransactionResponse(
-            id=t.get("id", ""),
+            id=str(t["_id"]),
             userId=t["userId"],
             type=t["type"],
             amount=t["amount"],
@@ -496,13 +524,42 @@ async def get_transactions(current_user: dict = Depends(get_current_user)):
         for t in transactions
     ]
 
+# --- Admin Endpoints ---
+
 @api_router.get("/admin/users")
 async def get_all_users(current_user: dict = Depends(get_current_user)):
     if current_user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Admin access required")
     
-    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
-    return users
+    users = await db.users.find({}).to_list(1000)
+    return [
+        {
+            "id": str(u["_id"]),
+            "name": u["name"],
+            "email": u["email"],
+            "role": u["role"],
+            "walletBalance": u["walletBalance"],
+            "createdAt": u.get("createdAt", "")
+        }
+        for u in users
+    ]
+
+@api_router.get("/admin/stats")
+async def get_admin_stats(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
+    
+    user_count = await db.users.count_documents({})
+    product_count = await db.products.count_documents({})
+    order_count = await db.orders.count_documents({})
+    
+    return {
+        "users": user_count,
+        "products": product_count,
+        "orders": order_count
+    }
+
+# --- Startup ---
 
 @app.on_event("startup")
 async def startup_event():
@@ -570,6 +627,7 @@ async def startup_event():
 - POST /api/auth/login
 - POST /api/auth/logout
 - GET /api/auth/me
+- POST /api/auth/refresh
 """
     with open("/app/memory/test_credentials.md", "w") as f:
         f.write(credentials_content)

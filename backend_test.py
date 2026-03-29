@@ -236,8 +236,9 @@ class FashionMarketplaceAPITester:
         success, response = self.run_test(
             "Update Product Status to Completed",
             "PATCH",
-            f"products/{self.test_product_id}/status?status=Completed",
-            200
+            f"products/{self.test_product_id}/status",
+            200,
+            data={"status": "Completed"}
         )
         
         return success
@@ -260,6 +261,38 @@ class FashionMarketplaceAPITester:
         """Test creating an order"""
         if not self.test_product_id:
             print("❌ No product ID available for order test")
+            return False
+        
+        # Create a new buyer user (different from the designer)
+        timestamp = datetime.now().strftime('%H%M%S')
+        buyer_data = {
+            "name": f"Buyer User {timestamp}",
+            "email": f"buyer{timestamp}@example.com",
+            "password": "BuyerPass123!"
+        }
+        
+        # Register buyer
+        buyer_success, buyer_response = self.run_test(
+            "Register Buyer for Order Test",
+            "POST",
+            "auth/register",
+            200,
+            data=buyer_data
+        )
+        
+        if not buyer_success:
+            return False
+        
+        # Login as buyer
+        login_success, login_response = self.run_test(
+            "Login Buyer for Order Test",
+            "POST",
+            "auth/login",
+            200,
+            data={"email": f"buyer{timestamp}@example.com", "password": "BuyerPass123!"}
+        )
+        
+        if not login_success:
             return False
             
         order_data = {

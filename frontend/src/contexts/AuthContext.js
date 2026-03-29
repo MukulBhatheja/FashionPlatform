@@ -1,30 +1,38 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import axios from 'axios';
 
 const AuthContext = createContext(null);
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-
-  useEffect(() => {
-    checkAuth();
-  }, []);
-
-  const checkAuth = async () => {
+  const checkAuth = useCallback(async () => {
     try {
       const { data } = await axios.get(`${BACKEND_URL}/api/auth/me`, {
         withCredentials: true
       });
       setUser(data);
+      return data;
     } catch (error) {
-      setUser(false);
-    } finally {
-      setLoading(false);
+      // Try refresh
+      try {
+        await axios.post(`${BACKEND_URL}/api/auth/refresh`, {}, { withCredentials: true });
+        const { data } = await axios.get(`${BACKEND_URL}/api/auth/me`, { withCredentials: true });
+        setUser(data);
+        return data;
+      } catch {
+        setUser(false);
+        return false;
+      }
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    checkAuth().finally(() => setLoading(false));
+  }, [checkAuth]);
 
   const register = async (name, email, password) => {
     const { data } = await axios.post(
@@ -47,11 +55,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = async () => {
-    await axios.post(
-      `${BACKEND_URL}/api/auth/logout`,
-      {},
-      { withCredentials: true }
-    );
+    try {
+      await axios.post(`${BACKEND_URL}/api/auth/logout`, {}, { withCredentials: true });
+    } catch {}
     setUser(false);
   };
 
